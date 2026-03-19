@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>дождливый вечер · дашборд</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap');
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #03060b;
+        }
+
+        #rainCanvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        #wipeCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: all;
+            cursor: crosshair;
+            background: transparent;
+        }
+
+        .dashboard {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            pointer-events: auto;
+            background: rgba(20, 30, 45, 0.3);
+            backdrop-filter: blur(12px) saturate(180%);
+            -webkit-backdrop-filter: blur(12px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 2.5rem;
+            box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.7);
+            color: rgba(240, 245, 255, 0.9);
+            width: 420px;
+            max-width: 90vw;
+            padding: 2.5rem 2rem;
+            transition: transform 0.3s ease, border-color 0.3s ease;
+            text-align: center;
+        }
+
+        .glass-panel:hover {
+            border-color: rgba(160, 200, 255, 0.3);
+            transform: translateY(-4px);
+        }
+
+        .time {
+            font-size: 4rem;
+            font-weight: 600;
+            letter-spacing: 4px;
+            line-height: 1.1;
+            color: #e0eaff;
+            text-shadow: 0 0 15px rgba(100, 160, 255, 0.4);
+            font-feature-settings: "tnum";
+            margin-bottom: 0.2rem;
+        }
+
+        .msk-label {
+            font-size: 0.8rem;
+            opacity: 0.5;
+            letter-spacing: 1px;
+            margin-bottom: 2rem;
+        }
+
+        .counter {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 1rem 0;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 2rem;
+        }
+
+        .counter-icon {
+            font-size: 1.8rem;
+            line-height: 1;
+            opacity: 0.4;
+        }
+
+        .counter-number {
+            font-size: 2.8rem;
+            font-weight: 500;
+            color: #b8d0ff;
+            min-width: 4rem;
+        }
+
+        .quote-container {
+            min-height: 130px;
+            margin-bottom: 2rem;
+        }
+
+        .quote-text {
+            font-size: 1.2rem;
+            line-height: 1.5;
+            font-weight: 400;
+            font-style: italic;
+            opacity: 0.9;
+            transition: opacity 0.3s ease;
+            margin-bottom: 0.5rem;
+        }
+
+        .quote-author {
+            font-size: 0.9rem;
+            opacity: 0.5;
+            text-align: right;
+            padding-right: 0.5rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+        }
+
+        /* Полупрозрачные кнопки с символами */
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 3rem;
+            width: 54px;
+            height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.6);  /* символы полупрозрачные */
+            font-size: 1.8rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            outline: none;
+            user-select: none;
+        }
+
+        .icon-btn:hover {
+            background: rgba(200, 220, 255, 0.2);
+            border-color: rgba(200, 220, 255, 0.4);
+            transform: scale(1.05);
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.98);
+        }
+
+        @media (max-width: 600px) {
+            .glass-panel {
+                padding: 1.8rem 1.2rem;
+                border-radius: 2rem;
+            }
+            .time {
+                font-size: 3.2rem;
+            }
+            .counter-number {
+                font-size: 2.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="rainCanvas"></canvas>
+    <canvas id="wipeCanvas"></canvas>
+
+    <div class="dashboard">
+        <div class="glass-panel">
+            <div class="time" id="clock">--:--:--</div>
+            <div class="msk-label">МОСКВА</div>
+
+            <div class="counter">
+                <span class="counter-icon">💧</span>
+                <span class="counter-number" id="wipeCounter">0</span>
+            </div>
+
+            <div class="quote-container">
+                <div class="quote-text" id="quote">…дождь стучит по крыше, а код всё не компилится.</div>
+                <div class="quote-author" id="quoteAuthor">— вечерний python</div>
+            </div>
+
+            <div class="controls">
+                <button class="icon-btn" id="newQuoteBtn" title="другая цитата">↻</button>
+                <button class="icon-btn" id="soundToggle" title="звук дождя">♪</button>
+                <button class="icon-btn" id="resetCounter" title="обнулить счётчик">✕</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // -------------------- настройки --------------------
+            const RAIN_COUNT = 500;                // частицы дождя
+            const MAX_WINDOW_DROPS = 90;            // макс. капель на стекле
+            const WIPE_RADIUS = 60;                  // радиус стирания
+            const DROP_SPEED = 0.15;                  // скорость стекания капель (пикс/кадр)
+
+            // -------------------- элементы --------------------
+            const rainCanvas = document.getElementById('rainCanvas');
+            const wipeCanvas = document.getElementById('wipeCanvas');
+            const ctxRain = rainCanvas.getContext('2d');
+            const ctxWipe = wipeCanvas.getContext('2d');
+
+            const clockEl = document.getElementById('clock');
+            const wipeCounterSpan = document.getElementById('wipeCounter');
+            const quoteText = document.getElementById('quote');
+            const quoteAuthor = document.getElementById('quoteAuthor');
+            const newQuoteBtn = document.getElementById('newQuoteBtn');
+            const soundToggle = document.getElementById('soundToggle');
+            const resetCounterBtn = document.getElementById('resetCounter');
+
+            let width, height;
+            let raindrops = [];
+            let windowDrops = [];
+            let wipedCount = 0;
+            let animationFrame;
+            let soundPlaying = false;
+
+            // -------------------- Web Audio (генерация дождя) --------------------
+            let audioCtx = null;
+            let noiseNode = null;
+            let gainNode = null;
+            let filterNode = null;
+
+            function initAudio() {
+                if (audioCtx) return;
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    
+                    // Создаём буфер с белым шумом
+                    const bufferSize = 2 * audioCtx.sampleRate;
+                    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const output = noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        output[i] = Math.random() * 2 - 1;
+                    }
+
+                    // Фильтр низких частот (делаем шум похожим на дождь)
+                    filterNode = audioCtx.createBiquadFilter();
+                    filterNode.type = 'lowpass';
+                    filterNode.frequency.value = 800; // мягкий шум
+                    filterNode.Q.value = 0.7;
+
+                    // Регулятор громкости
+                    gainNode = audioCtx.createGain();
+                    gainNode.gain.value = 0.15; // тихо
+
+                    // Всё соединим позже, при старте
+                } catch (e) {
+                    console.warn('Web Audio API не поддерживается', e);
+                }
+            }
+
+            function toggleSound() {
+                initAudio(); // создаст контекст, если ещё нет
+
+                if (!audioCtx) return;
+
+                if (soundPlaying) {
+                    // остановить
+                    if (noiseNode) {
+                        try { noiseNode.stop(); } catch (e) {}
+                        noiseNode = null;
+                    }
+                    soundToggle.innerHTML = '♪';
+                    soundPlaying = false;
+                } else {
+                    // если контекст в suspended, надо resume (из-за политики автозапуска)
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+
+                    // Создаём новый источник
+                    const bufferSize = 2 * audioCtx.sampleRate;
+                    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const output = noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        output[i] = Math.random() * 2 - 1;
+                    }
+
+                    const whiteNoise = audioCtx.createBufferSource();
+                    whiteNoise.buffer = noiseBuffer;
+                    whiteNoise.loop = true;
+
+                    whiteNoise.connect(filterNode);
+                    filterNode.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+
+                    whiteNoise.start();
+                    noiseNode = whiteNoise;
+
+                    soundToggle.innerHTML = '♫';
+                    soundPlaying = true;
+                }
+            }
+
+            // -------------------- цитаты --------------------
+            const quotes = [
+                { text: "Слушаю дождь и думаю: а не оптимизировать ли мне тот запрос?", author: "sql rain" },
+                { text: "if (rain.isFalling) { melancholy = true; } else { melancholy = false; }", author: "python_poetry" },
+                { text: "За окном дождь, в консоли — тишина. Значит, всё работает.", author: "devops" },
+                { text: "Программирование — это не просто наука, это искусство, особенно под шум дождя.", author: "codemaster" },
+                { text: "Дождь смывает все баги… или создаёт новые.", author: "debug.life" },
+                { text: "Лучший код пишется в дождливый вечер, когда за окном тихо и ничто не отвлекает.", author: "nightcoder" },
+                { text: "Тишина в консоли и дождь за окном — лучшее сочетание для рефакторинга.", author: "refactor.now" },
+                { text: "В дождь даже баги кажутся лиричными.", author: "bug.hunter" },
+                { text: "Когда идёт дождь, я вспоминаю, что компьютер тоже состоит из воды и схем.", author: "hardware" },
+                { text: "Дональд Кнут: «Преждевременная оптимизация — корень всех зол». Но дождь располагает к ней.", author: "Knuth (вольная)" },
+                { text: "Линус Торвальдс: «Разговор ничто — покажи код». Дождь показывает характер.", author: "Linus" },
+                { text: "Стив Джобс: «Дизайн — это не только как выглядит, но и как работает». Как эти капли.", author: "Jobs" }
+            ];
+
+            // -------------------- инициализация --------------------
+            function init() {
+                resizeCanvases();
+                createRain();
+                createInitialWindowDrops(20);
+                startTimeUpdates();
+                setRandomQuote();
+                setupEventListeners();
+                animate();
+
+                setInterval(addWindowDrop, 2000);
+            }
+
+            // -------------------- размеры canvas --------------------
+            function resizeCanvases() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                rainCanvas.width = width;
+                rainCanvas.height = height;
+                wipeCanvas.width = width;
+                wipeCanvas.height = height;
+            }
+
+            // -------------------- дождь --------------------
+            function createRain() {
+                raindrops = [];
+                for (let i = 0; i < RAIN_COUNT; i++) {
+                    raindrops.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        len: 8 + Math.random() * 20,
+                        speed: 2 + Math.random() * 8,
+                        opacity: 0.15 + Math.random() * 0.4
+                    });
+                }
+            }
+
+            function updateRain() {
+                for (let drop of raindrops) {
+                    drop.y += drop.speed;
+                    if (drop.y > height + drop.len) {
+                        drop.y = -drop.len;
+                        drop.x = Math.random() * width;
+                    }
+                }
+            }
+
+            function drawRain() {
+                ctxRain.clearRect(0, 0, width, height);
+                ctxRain.lineWidth = 1.2;
+                for (let drop of raindrops) {
+                    ctxRain.beginPath();
+                    ctxRain.moveTo(drop.x, drop.y);
+                    ctxRain.lineTo(drop.x + 1.5, drop.y + drop.len);
+                    ctxRain.strokeStyle = `rgba(190, 220, 255, ${drop.opacity})`;
+                    ctxRain.stroke();
+                }
+            }
+
+            // -------------------- капли на стекле (очень прозрачные) --------------------
+            function createInitialWindowDrops(count) {
+                for (let i = 0; i < count; i++) {
+                    addWindowDrop(true);
+                }
+            }
+
+            function addWindowDrop(force = false) {
+                if (!force && windowDrops.length >= MAX_WINDOW_DROPS) return;
+                windowDrops.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    radius: 4 + Math.random() * 15,
+                    opacity: 0.1 + Math.random() * 0.15, // очень прозрачные
+                    speedY: DROP_SPEED * (0.5 + Math.random())
+                });
+            }
+
+            function wipeDrops(x, y) {
+                const toRemove = [];
+                for (let i = 0; i < windowDrops.length; i++) {
+                    const d = windowDrops[i];
+                    const dx = d.x - x;
+                    const dy = d.y - y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < WIPE_RADIUS + d.radius) {
+                        toRemove.push(i);
+                    }
+                }
+                if (toRemove.length) {
+                    for (let i = toRemove.length - 1; i >= 0; i--) {
+                        windowDrops.splice(toRemove[i], 1);
+                        wipedCount++;
+                    }
+                    wipeCounterSpan.innerText = wipedCount;
+                }
+            }
+
+            function updateWindowDrops() {
+                for (let drop of windowDrops) {
+                    drop.y += drop.speedY;
+                }
+                windowDrops = windowDrops.filter(d => d.y - d.radius < height);
+            }
+
+            function drawWindowDrops() {
+                ctxWipe.clearRect(0, 0, width, height);
+                for (let drop of windowDrops) {
+                    // очень прозрачные, без белого, только легкий голубой оттенок
+                    const gradient = ctxWipe.createRadialGradient(drop.x-2, drop.y-2, 2, drop.x, drop.y, drop.radius*1.5);
+                    gradient.addColorStop(0, `rgba(160, 200, 255, ${drop.opacity*0.8})`);
+                    gradient.addColorStop(0.5, `rgba(120, 160, 220, ${drop.opacity*0.4})`);
+                    gradient.addColorStop(1, `rgba(80, 120, 180, ${drop.opacity*0.2})`);
+                    ctxWipe.beginPath();
+                    ctxWipe.arc(drop.x, drop.y, drop.radius, 0, Math.PI*2);
+                    ctxWipe.fillStyle = gradient;
+                    ctxWipe.fill();
+                    // слабый блик
+                    ctxWipe.beginPath();
+                    ctxWipe.arc(drop.x-1, drop.y-1, drop.radius*0.2, 0, Math.PI*2);
+                    ctxWipe.fillStyle = `rgba(255, 255, 255, ${drop.opacity*0.3})`;
+                    ctxWipe.fill();
+                }
+            }
+
+            // -------------------- события стирания --------------------
+            function handleWipe(clientX, clientY) {
+                const rect = wipeCanvas.getBoundingClientRect();
+                const scaleX = wipeCanvas.width / rect.width;
+                const scaleY = wipeCanvas.height / rect.height;
+                const x = (clientX - rect.left) * scaleX;
+                const y = (clientY - rect.top) * scaleY;
+                if (x >= 0 && x < width && y >= 0 && y < height) {
+                    wipeDrops(x, y);
+                }
+            }
+
+            function onMouseMove(e) {
+                handleWipe(e.clientX, e.clientY);
+            }
+
+            function onTouchMove(e) {
+                e.preventDefault();
+                if (e.touches.length) {
+                    handleWipe(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }
+
+            function onTouchStart(e) {
+                e.preventDefault();
+                if (e.touches.length) {
+                    handleWipe(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }
+
+            // -------------------- время --------------------
+            function updateTime() {
+                const now = new Date();
+                const msk = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Moscow' }));
+                const hours = String(msk.getHours()).padStart(2, '0');
+                const minutes = String(msk.getMinutes()).padStart(2, '0');
+                const seconds = String(msk.getSeconds()).padStart(2, '0');
+                clockEl.innerText = `${hours}:${minutes}:${seconds}`;
+            }
+
+            function startTimeUpdates() {
+                updateTime();
+                setInterval(updateTime, 1000);
+            }
+
+            // -------------------- цитаты --------------------
+            function setRandomQuote() {
+                const idx = Math.floor(Math.random() * quotes.length);
+                quoteText.style.opacity = '0';
+                setTimeout(() => {
+                    quoteText.innerText = quotes[idx].text;
+                    quoteAuthor.innerText = `— ${quotes[idx].author}`;
+                    quoteText.style.opacity = '0.9';
+                }, 150);
+            }
+
+            // -------------------- сброс счётчика --------------------
+            function resetCounter() {
+                wipedCount = 0;
+                wipeCounterSpan.innerText = '0';
+            }
+
+            // -------------------- анимация --------------------
+            function animate() {
+                updateRain();
+                updateWindowDrops();
+                drawRain();
+                drawWindowDrops();
+                animationFrame = requestAnimationFrame(animate);
+            }
+
+            // -------------------- обработчики --------------------
+            function setupEventListeners() {
+                window.addEventListener('resize', () => {
+                    resizeCanvases();
+                    createRain();
+                });
+
+                wipeCanvas.addEventListener('mousemove', onMouseMove);
+                wipeCanvas.addEventListener('touchmove', onTouchMove, { passive: false });
+                wipeCanvas.addEventListener('touchstart', onTouchStart, { passive: false });
+
+                newQuoteBtn.addEventListener('click', setRandomQuote);
+                soundToggle.addEventListener('click', toggleSound);
+                resetCounterBtn.addEventListener('click', resetCounter);
+            }
+
+            // -------------------- старт --------------------
+            init();
+        })();
+    </script>
+</body>
+</html>
